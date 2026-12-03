@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Topex Germany — Davomat Tizimi</title>
+    <!-- Telegram Web App SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #f3f5f8;
+            --bg-card: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --input-bg: #f8fafc;
+            --primary: #0066cc;
+            --primary-hover: #0052a3;
+        }
+
+        [data-theme="dark"] {
+            --bg-main: #09090b;
+            --bg-card: #131316;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: #27272a;
+            --input-bg: #1b1b20;
+            --primary: #1a8cff;
+            --primary-hover: #3ba0ff;
+        }
+
+        * {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+
+        .card-surface {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            transition: background-color 0.25s ease, border-color 0.25s ease;
+        }
+
+        .input-surface {
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            transition: all 0.2s ease;
+        }
+
+        .input-surface:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.16);
+        }
+
+        .text-muted {
+            color: var(--text-muted);
+        }
+
+        .btn-brand {
+            background-color: var(--primary);
+            color: #ffffff;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+        }
+
+        .btn-brand:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-brand:active {
+            transform: scale(0.98);
+        }
+
+        @keyframes slideDown {
+            from { transform: translate(-50%, -18px); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        .toast-anim {
+            animation: slideDown 0.22s ease forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-14 px-3.5 sm:px-6 pt-4">
+
+    <!-- Bildirishnoma (Toast) -->
+    <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden w-max max-w-[92vw]">
+        <div id="toastBox" class="px-4 py-3 rounded-xl shadow-lg font-medium text-sm text-white flex items-center gap-2 toast-anim"></div>
+    </div>
+
+    <!-- Tasdiqlash oynasi (Custom Modal) -->
+    <div id="confirmModal" class="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="card-surface rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+            <h3 id="confirmTitle" class="text-lg font-bold mb-2">Tasdiqlash</h3>
+            <p id="confirmMessage" class="text-sm text-muted mb-6 leading-relaxed"></p>
+            <div class="flex gap-3">
+                <button id="confirmCancelBtn" class="flex-1 py-2.5 px-4 rounded-xl input-surface font-semibold text-sm min-h-[42px]">Bekor qilish</button>
+                <button id="confirmOkBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm min-h-[42px]">Tasdiqlash</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Galereyaga saqlash va Rasmni ko'rish oynasi (Gallery Preview Modal) -->
+    <div id="galleryModal" class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 hidden flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div class="card-surface rounded-3xl p-4 sm:p-6 max-w-md w-full shadow-2xl my-auto">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-bold flex items-center gap-2">
+                    <span>📸</span> Tayyor Davomat Varaqasi
+                </h3>
+                <button onclick="closeGalleryModal()" class="w-9 h-9 rounded-xl input-surface flex items-center justify-center text-sm font-bold hover:opacity-80">✕</button>
+            </div>
+
+            <p class="text-xs text-muted mb-3 bg-blue-500/10 text-blue-600 dark:text-blue-400 px-3 py-2 rounded-xl font-medium">
+                Rasm yuklandi! Agar galereyaga tushmasa, pastdagi tugmani bosing yoki rasm ustiga bosib turib <strong>«Saqlash»</strong>ni tanlang.
+            </p>
+
+            <!-- Generatsiya qilingan PNG rasm -->
+            <div class="rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-800 bg-white max-h-[55vh] overflow-y-auto shadow-inner">
+                <img id="generatedReportImg" src="" alt="Davomat Hisoboti" class="w-full h-auto block">
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 mt-4">
+                <button onclick="shareOrDownloadReport()" class="py-3 px-3 rounded-xl btn-brand font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 min-h-[44px]">
+                    📲 Ulashish / Galereyaga
+                </button>
+                <button onclick="forceDownloadReport()" class="py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 min-h-[44px]">
+                    ⬇️ Qayta yuklash
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-[680px] mx-auto">
+
+        <!-- 1. KIRISH OYNASI (LOGIN SCREEN) -->
+        <div id="loginScreen" class="min-h-[88vh] flex flex-col justify-center">
+            <div class="card-surface rounded-3xl p-6 sm:p-9 shadow-sm">
+                <!-- Topex Germany Haqiqiy Logo -->
+                <div class="flex flex-col items-center text-center mb-7">
+                    <div class="w-24 h-24 rounded-2xl bg-white shadow-sm border border-slate-100 flex items-center justify-center mb-4 p-3">
+                        <svg viewBox="0 0 120 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Chap yuqori qanot (o'ng-yuqori burchagi yumaloq, qolganlari o'tkir) -->
+                            <path d="M14 18 H44 C53 18 60 25 60 34 V66 H14 V18 Z" stroke="#0066CC" stroke-width="13" stroke-linejoin="miter"/>
+                            <!-- O'ng yuqori qanot + Pastki ustuncha (yuqori-chap va pastki-o'ng ichki burchaklari yumaloq) -->
+                            <path d="M60 34 C60 25 67 18 76 18 H106 V66 H90 C81 66 74 73 74 82 V102 H46 V66" stroke="#0066CC" stroke-width="13" stroke-linejoin="miter"/>
+                        </svg>
+                    </div>
+                    <h1 class="text-2xl font-extrabold tracking-tight">Topex Germany</h1>
+                    <p class="text-sm text-muted mt-1">Ustozlar uchun elektron davomat tizimi</p>
+                </div>
+
+                <!-- Kirish formasi -->
+                <form onsubmit="handleLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-muted mb-1.5">Ism va Familiyangiz</label>
+                        <input type="text" id="loginName" required placeholder="Masalan: Jasur Karimov" class="w-full px-4 py-3.5 rounded-xl input-surface text-sm font-medium min-h-[46px]">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-muted mb-1.5">Email manzilingiz</label>
+                        <input type="email" id="loginEmail" required placeholder="emailingiz@gmail.com" class="w-full px-4 py-3.5 rounded-xl input-surface text-sm font-medium min-h-[46px]">
+                    </div>
+
+                    <button type="submit" class="w-full py-3.5 px-4 rounded-xl btn-brand font-semibold text-sm shadow-md mt-2 min-h-[48px]">
+                        Tizimga kirish →
+                    </button>
+                </form>
+
+                <div class="mt-6 pt-5 border-t border-slate-200/60 dark:border-zinc-800 flex items-center justify-between">
+                    <span class="text-xs text-muted">Ko‘rinish rejimi:</span>
+                    <button type="button" onclick="toggleTheme()" class="px-3.5 py-2 rounded-xl input-surface text-xs font-semibold flex items-center gap-1.5 min-h-[38px]">
+                        <span id="loginThemeIcon">🌙</span>
+                        <span id="loginThemeLabel">Tungi rejim (Qora)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. ASOSIY ILOVA OYNASI (MAIN APP) -->
+        <div id="appScreen" class="hidden space-y-4">
+
+            <!-- Yuqori Header: Topex Logo + Assalomu Aleykum + Tungi/Kunduzgi rejim -->
+            <header class="card-surface rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3 shadow-xs">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-11 h-11 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center p-1.5 shrink-0">
+                        <svg viewBox="0 0 120 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M14 18 H44 C53 18 60 25 60 34 V66 H14 V18 Z" stroke="#0066CC" stroke-width="13" stroke-linejoin="miter"/>
+                            <path d="M60 34 C60 25 67 18 76 18 H106 V66 H90 C81 66 74 73 74 82 V102 H46 V66" stroke="#0066CC" stroke-width="13" stroke-linejoin="miter"/>
+                        </svg>
+                    </div>
+                    <div class="truncate">
+                        <h2 id="greetingText" class="text-sm sm:text-base font-bold truncate">Assalomu Aleykum!</h2>
+                        <p id="teacherEmailText" class="text-xs text-muted truncate"></p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="toggleTheme()" id="themeToggleBtn" class="w-10 h-10 rounded-xl input-surface flex items-center justify-center text-base hover:opacity-80" title="Tungi / Kunduzgi rejim">
+                        🌙
+                    </button>
+                    <button onclick="requestLogout()" class="w-10 h-10 rounded-xl input-surface flex items-center justify-center text-base hover:text-rose-500" title="Hisobdan chiqish">
+                        🚪
+                    </button>
+                </div>
+            </header>
+
+            <!-- OYNACHA A: KURSLAR RO'YXATI (1. Kurs Nomi va Kurs Qo'shish) -->
+            <div id="coursesView" class="space-y-4">
+                <div class="card-surface rounded-2xl p-4 sm:p-5 shadow-xs">
+                    <div class="flex items-center justify-between mb-3.5">
+                        <h3 class="text-base font-bold">1. Kurs Nomi va Kurs Qo‘shish</h3>
+                        <span id="coursesCountBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-600">0 ta kurs</span>
+                    </div>
+
+                    <form onsubmit="addCourse(event)" class="flex gap-2">
+                        <input type="text" id="newCourseInput" placeholder="Kurs nomini yozing (masalan: 101-Dasturlash)" class="flex-1 px-3.5 py-2.5 rounded-xl input-surface text-sm min-h-[44px]">
+                        <button type="submit" class="px-4 py-2.5 rounded-xl btn-brand font-semibold text-sm shrink-0 min-h-[44px]">
+                            + Qo‘shish
+                        </button>
+                    </form>
+
+                    <!-- Kurslar ro'yxati -->
+                    <div id="courseListContainer" class="mt-4 space-y-2.5"></div>
+                </div>
+            </div>
+
+            <!-- OYNACHA B: HAR BIR KURSNING O'Z OYNASI -->
+            <div id="courseDetailView" class="hidden space-y-4">
+                <!-- Orqaga qaytish va Kurs sarlavhasi -->
+                <div class="flex items-center justify-between gap-2">
+                    <button onclick="closeCourse()" class="px-3.5 py-2.5 rounded-xl card-surface text-sm font-semibold flex items-center gap-1.5 hover:opacity-80 min-h-[42px]">
+                        ← Kurslarga qaytish
+                    </button>
+                    <div class="px-3.5 py-2 rounded-xl bg-blue-600/10 text-blue-600 font-bold text-sm truncate max-w-[55%]" id="activeCourseTitle">
+                        Kurs nomi
+                    </div>
+                </div>
+
+                <!-- 2. BUGUNGI DAVOMAT -->
+                <div class="card-surface rounded-2xl p-4 sm:p-5 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div>
+                            <h3 class="text-base font-bold">2. Bugungi Davomat</h3>
+                            <p id="autoSaveIndicator" class="text-[11px] text-emerald-600 font-medium mt-0.5">
+                                ● Avtomatik saqlandi (23:59 gacha faol)
+                            </p>
+                        </div>
+                        <input type="date" id="attendanceDate" onchange="loadAttendanceForDate()" class="px-3 py-2 rounded-xl input-surface text-xs font-semibold min-h-[40px]">
+                    </div>
+
+                    <!-- Saqlangan kunlar tarixi -->
+                    <div class="mt-3 mb-4">
+                        <div class="text-[11px] font-semibold uppercase tracking-wider text-muted mb-1.5">Saqlangan kunlar tarixi:</div>
+                        <div id="savedDatesList" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <!-- Statistika paneli -->
+                    <div class="grid grid-cols-4 gap-2 mb-4">
+                        <div class="input-surface rounded-xl p-2.5 text-center">
+                            <span class="block text-[11px] text-muted">Jami</span>
+                            <strong id="statTotal" class="text-base font-extrabold">0</strong>
+                        </div>
+                        <div class="input-surface rounded-xl p-2.5 text-center">
+                            <span class="block text-[11px] text-emerald-600 font-medium">Bor</span>
+                            <strong id="statPresent" class="text-base font-extrabold text-emerald-600">0</strong>
+                        </div>
+                        <div class="input-surface rounded-xl p-2.5 text-center">
+                            <span class="block text-[11px] text-rose-600 font-medium">Yo‘q</span>
+                            <strong id="statAbsent" class="text-base font-extrabold text-rose-600">0</strong>
+                        </div>
+                        <div class="input-surface rounded-xl p-2.5 text-center">
+                            <span class="block text-[11px] text-amber-600 font-medium">Sababli</span>
+                            <strong id="statExcused" class="text-base font-extrabold text-amber-600">0</strong>
+                        </div>
+                    </div>
+
+                    <!-- O'quvchilar davomat ro'yxati -->
+                    <div id="studentsAttendanceList" class="divide-y divide-slate-200/60 dark:divide-zinc-800"></div>
+
+                    <!-- YAGONA TUGMA: GALEREYAGA SAQLASH -->
+                    <div class="mt-5 pt-4 border-t border-slate-200/60 dark:border-zinc-800">
+                        <button onclick="saveToGallery()" class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] transition-all text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md min-h-[48px]">
+                            📸 Galereyaga saqlash
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3. O'QUVCHI QO'SHISH VA OLIB TASHLASH -->
+                <div class="card-surface rounded-2xl p-4 sm:p-5 shadow-xs">
+                    <h3 class="text-base font-bold mb-1">3. O‘quvchi qo‘shish va olib tashlash</h3>
+                    <p class="text-xs text-muted mb-3">Yangi o‘quvchi qo‘shing yoki yuqoridagi ro‘yxatdan 🗑 tugmasi orqali olib tashlang.</p>
+                    <form onsubmit="addStudent(event)" class="flex gap-2">
+                        <input type="text" id="newStudentInput" placeholder="O‘quvchi Ism Familiyasi" class="flex-1 px-3.5 py-2.5 rounded-xl input-surface text-sm min-h-[44px]">
+                        <button type="submit" class="px-4 py-2.5 rounded-xl btn-brand font-semibold text-sm shrink-0 min-h-[44px]">
+                            + Qo‘shish
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // Telegram Web App integratsiyasi
+        const tg = window.Telegram?.WebApp;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+        }
+
+        // Xabar ko'rsatish funksiyasi (Toast)
+        let toastTimeout;
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const box = document.getElementById('toastBox');
+            box.className = 'px-4 py-3 rounded-xl shadow-lg font-medium text-sm text-white flex items-center gap-2 toast-anim ' +
+                (type === 'error' ? 'bg-rose-600' : type === 'info' ? 'bg-blue-600' : 'bg-emerald-600');
+            box.innerText = message;
+            container.classList.remove('hidden');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                container.classList.add('hidden');
+            }, 2600);
+        }
+
+        // Tasdiqlash modali
+        function showConfirm(title, message, okText, onConfirm) {
+            const modal = document.getElementById('confirmModal');
+            document.getElementById('confirmTitle').innerText = title;
+            document.getElementById('confirmMessage').innerText = message;
+            const okBtn = document.getElementById('confirmOkBtn');
+            const cancelBtn = document.getElementById('confirmCancelBtn');
+            okBtn.innerText = okText || 'Tasdiqlash';
+
+            modal.classList.remove('hidden');
+
+            const cleanup = () => {
+                modal.classList.add('hidden');
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+            };
+
+            cancelBtn.onclick = cleanup;
+            okBtn.onclick = () => {
+                cleanup();
+                onConfirm();
+            };
+        }
+
+        // Tungi va Kunduzgi rejim (Dark / Light mode)
+        function initTheme() {
+            const savedTheme = localStorage.getItem('topex_theme') || 'light';
+            applyTheme(savedTheme);
+        }
+
+        function applyTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            localStorage.setItem('topex_theme', theme);
+            const isDark = theme === 'dark';
+            document.getElementById('themeToggleBtn').innerText = isDark ? '☀️' : '🌙';
+            document.getElementById('loginThemeIcon').innerText = isDark ? '☀️' : '🌙';
+            document.getElementById('loginThemeLabel').innerText = isDark ? 'Kunduzgi rejim (Oq)' : 'Tungi rejim (Qora)';
+        }
+
+        function toggleTheme() {
+            const current = document.documentElement.getAttribute('data-theme');
+            applyTheme(current === 'dark' ? 'light' : 'dark');
+        }
+
+        // Holat o'zgaruvchilari
+        let currentUser = null;
+        let userData = { courses: [] };
+        let activeCourseId = null;
+        let currentAttendanceMap = {};
+        let lastGeneratedDataUrl = '';
+        let lastGeneratedFileName = 'Topex_Davomat.png';
+
+        function getTodayStr() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset();
+            const local = new Date(now.getTime() - offset * 60 * 1000);
+            return local.toISOString().split('T')[0];
+        }
+
+        // Avtorizatsiyani tekshirish
+        function checkAuth() {
+            initTheme();
+            const savedUser = localStorage.getItem('topex_current_user');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                loadUserData();
+                showApp();
+            }
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const name = document.getElementById('loginName').value.trim();
+            const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+
+            if (!name || !email) {
+                showToast("Ism Familiya va Emailni kiriting!", "error");
+                return;
+            }
+
+            currentUser = { name, email };
+            localStorage.setItem('topex_current_user', JSON.stringify(currentUser));
+            loadUserData();
+            showApp();
+            showToast(`Xush kelibsiz, ${name}!`);
+        }
+
+        function requestLogout() {
+            showConfirm(
+                "Tizimdan chiqish",
+                "Hisobdan chiqmoqchimisiz? Barcha kurslaringiz va davomat tarixi saqlanib qoladi.",
+                "Chiqish",
+                () => {
+                    localStorage.removeItem('topex_current_user');
+                    currentUser = null;
+                    activeCourseId = null;
+                    document.getElementById('appScreen').classList.add('hidden');
+                    document.getElementById('loginScreen').classList.remove('hidden');
+                    document.getElementById('loginName').value = '';
+                    document.getElementById('loginEmail').value = '';
+                }
+            );
+        }
+
+        function getStorageKey() {
+            return `topex_teacher_db_${currentUser.email}`;
+        }
+
+        // Hech qanday soxta maketlarsiz toza bazani yuklash
+        function loadUserData() {
+            const raw = localStorage.getItem(getStorageKey());
+            if (raw) {
+                userData = JSON.parse(raw);
+            } else {
+                userData = { courses: [] };
+                saveUserData();
+            }
+        }
+
+        function saveUserData() {
+            localStorage.setItem(getStorageKey(), JSON.stringify(userData));
+        }
+
+        function showApp() {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('appScreen').classList.remove('hidden');
+            document.getElementById('greetingText').innerText = `Assalomu Aleykum, ${currentUser.name}!`;
+            document.getElementById('teacherEmailText').innerText = currentUser.email;
+            renderCourses();
+        }
+
+        // 1. KURSLARNI BOSHQARISH
+        function addCourse(e) {
+            e.preventDefault();
+            const input = document.getElementById('newCourseInput');
+            const name = input.value.trim();
+            if (!name) {
+                showToast("Kurs nomini kiriting!", "error");
+                return;
+            }
+
+            userData.courses.push({
+                id: 'course_' + Date.now(),
+                name: name,
+                students: [],
+                attendanceHistory: {}
+            });
+
+            input.value = '';
+            saveUserData();
+            renderCourses();
+            showToast(`"${name}" kursi yaratildi!`);
+        }
+
+        function deleteCourse(e, courseId, courseName) {
+            e.stopPropagation();
+            showConfirm(
+                "Kursni o‘chirish",
+                `"${courseName}" kursini va undagi barcha saqlangan davomatlarni o‘chirmoqchimisiz?`,
+                "O‘chirish",
+                () => {
+                    userData.courses = userData.courses.filter(c => c.id !== courseId);
+                    saveUserData();
+                    renderCourses();
+                    showToast("Kurs o‘chirildi", "info");
+                }
+            );
+        }
+
+        function renderCourses() {
+            const container = document.getElementById('courseListContainer');
+            const badge = document.getElementById('coursesCountBadge');
+            badge.innerText = `${userData.courses.length} ta kurs`;
+            container.innerHTML = '';
+
+            if (userData.courses.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-9 px-4 rounded-xl input-surface">
+                        <p class="text-sm font-semibold">Hozircha kurslar ro‘yxati bo‘sh</p>
+                        <p class="text-xs text-muted mt-1">Yuqoridagi maydonga o‘z kursingiz nomini yozib <strong>"+ Qo‘shish"</strong> tugmasini bosing.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            userData.courses.forEach(course => {
+                const savedDays = Object.keys(course.attendanceHistory || {}).length;
+                const item = document.createElement('div');
+                item.className = 'p-4 rounded-xl input-surface flex items-center justify-between gap-3 cursor-pointer hover:border-blue-500 transition-all min-h-[64px]';
+                item.onclick = () => openCourse(course.id);
+                item.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="font-bold text-sm truncate flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0"></span>
+                            <span>${course.name}</span>
+                        </div>
+                        <div class="text-xs text-muted mt-1 pl-4">
+                            👥 ${course.students.length} ta o‘quvchi • 📅 ${savedDays} kun saqlangan
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" onclick="deleteCourse(event, '${course.id}', '${course.name.replace(/'/g, "\\'")}')" class="w-9 h-9 rounded-lg text-rose-500 hover:bg-rose-500/10 flex items-center justify-center text-sm font-semibold" title="Kursni o‘chirish">
+                            🗑
+                        </button>
+                        <span class="text-muted text-base font-bold">›</span>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        // KURS ICHKI OYNASI
+        function openCourse(courseId) {
+            activeCourseId = courseId;
+            const course = getActiveCourse();
+            if (!course) return;
+
+            document.getElementById('coursesView').classList.add('hidden');
+            document.getElementById('courseDetailView').classList.remove('hidden');
+            document.getElementById('activeCourseTitle').innerText = course.name;
+
+            document.getElementById('attendanceDate').value = getTodayStr();
+            loadAttendanceForDate();
+        }
+
+        function closeCourse() {
+            activeCourseId = null;
+            document.getElementById('courseDetailView').classList.add('hidden');
+            document.getElementById('coursesView').classList.remove('hidden');
+            renderCourses();
+        }
+
+        function getActiveCourse() {
+            return userData.courses.find(c => c.id === activeCourseId);
+        }
+
+        // AVTOMATIK SAQLASH (Har bir o'zgarishda o'sha sana uchun avtomatik saqlanadi)
+        function autoCommitAttendance() {
+            const course = getActiveCourse();
+            const date = document.getElementById('attendanceDate').value;
+            if (!course || !date) return;
+
+            if (!course.attendanceHistory) course.attendanceHistory = {};
+            if (course.students.length > 0) {
+                course.attendanceHistory[date] = { ...currentAttendanceMap };
+            } else {
+                delete course.attendanceHistory[date];
+            }
+            saveUserData();
+            renderSavedDatesPills();
+
+            const indicator = document.getElementById('autoSaveIndicator');
+            const nowTime = new Date().toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' });
+            indicator.innerText = `● Avtomatik saqlandi (${nowTime} • 23:59 gacha faol)`;
+        }
+
+        // 3. O'QUVCHI QO'SHISH VA OLIB TASHLASH
+        function addStudent(e) {
+            e.preventDefault();
+            const input = document.getElementById('newStudentInput');
+            const name = input.value.trim();
+            if (!name) {
+                showToast("O‘quvchi Ism Familiyasini kiriting!", "error");
+                return;
+            }
+
+            const course = getActiveCourse();
+            const newSt = {
+                id: 'st_' + Date.now(),
+                name: name
+            };
+
+            course.students.push(newSt);
+            currentAttendanceMap[newSt.id] = 'present';
+            input.value = '';
+            autoCommitAttendance();
+            renderStudentsList();
+            showToast(`${name} ro‘yxatga qo‘shildi`);
+        }
+
+        function removeStudent(studentId, studentName) {
+            showConfirm(
+                "O‘quvchini olib tashlash",
+                `"${studentName}"ni ushbu kursdan olib tashlamoqchimisiz?`,
+                "Olib tashlash",
+                () => {
+                    const course = getActiveCourse();
+                    course.students = course.students.filter(s => s.id !== studentId);
+                    delete currentAttendanceMap[studentId];
+                    // Barcha saqlangan kunlardan ham o'quvchi ID sini tozalash
+                    if (course.attendanceHistory) {
+                        Object.keys(course.attendanceHistory).forEach(d => {
+                            delete course.attendanceHistory[d][studentId];
+                        });
+                    }
+                    autoCommitAttendance();
+                    renderStudentsList();
+                    showToast("O‘quvchi olib tashlandi", "info");
+                }
+            );
+        }
+
+        // 2. DAVOMATNI YUKLASH VA BELGILASH
+        function loadAttendanceForDate() {
+            const course = getActiveCourse();
+            const date = document.getElementById('attendanceDate').value;
+            const savedForDate = (course.attendanceHistory && course.attendanceHistory[date]) || {};
+
+            currentAttendanceMap = {};
+            course.students.forEach(st => {
+                currentAttendanceMap[st.id] = savedForDate[st.id] || 'present';
+            });
+
+            // Agar kursda o'quvchilar bo'lsa va bu sana hali saqlanmagan bo'lsa, avtomatik yaratib qo'yamiz
+            if (course.students.length > 0 && !course.attendanceHistory[date]) {
+                autoCommitAttendance();
+            } else {
+                renderSavedDatesPills();
+            }
+            renderStudentsList();
+        }
+
+        function renderSavedDatesPills() {
+            const course = getActiveCourse();
+            const currentDate = document.getElementById('attendanceDate').value;
+            const container = document.getElementById('savedDatesList');
+            const dates = Object.keys(course.attendanceHistory || {}).sort().reverse();
+
+            container.innerHTML = '';
+            if (dates.length === 0) {
+                container.innerHTML = `<span class="text-xs text-muted italic">O‘quvchi qo‘shilgach kunlik davomat avtomatik saqlanadi</span>`;
+                return;
+            }
+
+            dates.forEach(d => {
+                const isSelected = d === currentDate;
+                const pill = document.createElement('button');
+                pill.type = 'button';
+                pill.className = `px-3 py-1.5 rounded-lg text-xs font-semibold transition-all min-h-[32px] ${
+                    isSelected
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'input-surface hover:border-blue-500'
+                }`;
+                pill.innerText = d;
+                pill.onclick = () => {
+                    document.getElementById('attendanceDate').value = d;
+                    loadAttendanceForDate();
+                };
+                container.appendChild(pill);
+            });
+        }
+
+        function setStudentStatus(studentId, status) {
+            currentAttendanceMap[studentId] = status;
+            if (tg?.HapticFeedback) {
+                tg.HapticFeedback.selectionChanged();
+            }
+            autoCommitAttendance();
+            renderStudentsList();
+        }
+
+        function renderStudentsList() {
+            const course = getActiveCourse();
+            const container = document.getElementById('studentsAttendanceList');
+            container.innerHTML = '';
+
+            if (course.students.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-muted text-sm">
+                        Hozircha o‘quvchilar yo‘q. Pastdagi <strong>3-bo‘limdan</strong> o‘quvchilar ismini qo‘shing.
+                    </div>
+                `;
+                updateStats();
+                return;
+            }
+
+            course.students.forEach((st, idx) => {
+                const status = currentAttendanceMap[st.id] || 'present';
+                const row = document.createElement('div');
+                row.className = 'py-3 flex items-center justify-between gap-2';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="text-xs font-bold text-muted w-5 shrink-0">${idx + 1}.</span>
+                        <span class="text-sm font-medium truncate">${st.name}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="setStudentStatus('${st.id}', 'present')"
+                            class="w-10 h-10 rounded-xl text-xs font-bold transition-all ${status === 'present' ? 'bg-emerald-600 text-white shadow-xs' : 'input-surface hover:border-emerald-500'}"
+                            title="Bor">✓</button>
+                        <button type="button" onclick="setStudentStatus('${st.id}', 'absent')"
+                            class="w-10 h-10 rounded-xl text-xs font-bold transition-all ${status === 'absent' ? 'bg-rose-600 text-white shadow-xs' : 'input-surface hover:border-rose-500'}"
+                            title="Yo‘q">✕</button>
+                        <button type="button" onclick="setStudentStatus('${st.id}', 'excused')"
+                            class="w-10 h-10 rounded-xl text-xs font-bold transition-all ${status === 'excused' ? 'bg-amber-500 text-white shadow-xs' : 'input-surface hover:border-amber-500'}"
+                            title="Sababli">S</button>
+                        <button type="button" onclick="removeStudent('${st.id}', '${st.name.replace(/'/g, "\\'")}')"
+                            class="w-9 h-10 rounded-xl text-muted hover:text-rose-600 flex items-center justify-center text-sm ml-0.5"
+                            title="O‘quvchini olib tashlash">🗑</button>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+
+            updateStats();
+        }
+
+        function updateStats() {
+            const course = getActiveCourse();
+            const total = course.students.length;
+            let present = 0, absent = 0, excused = 0;
+
+            course.students.forEach(st => {
+                const s = currentAttendanceMap[st.id] || 'present';
+                if (s === 'present') present++;
+                else if (s === 'absent') absent++;
+                else if (s === 'excused') excused++;
+            });
+
+            document.getElementById('statTotal').innerText = total;
+            document.getElementById('statPresent').innerText = present;
+            document.getElementById('statAbsent').innerText = absent;
+            document.getElementById('statExcused').innerText = excused;
+        }
+
+        // GALEREYAGA SAQLASH (2x HD Canvas PNG Generator)
+        function drawTopexLogoOnCanvas(ctx, x, y, size) {
+            ctx.save();
+            ctx.translate(x, y);
+            const scale = size / 120;
+            ctx.scale(scale, scale);
+
+            ctx.strokeStyle = '#0066CC';
+            ctx.lineWidth = 13;
+            ctx.lineJoin = 'miter';
+            ctx.lineCap = 'butt';
+
+            // Chap yuqori qanot (o'ng-yuqori burchagi yumaloq)
+            ctx.beginPath();
+            ctx.moveTo(14, 18);
+            ctx.lineTo(44, 18);
+            ctx.quadraticCurveTo(60, 18, 60, 34);
+            ctx.lineTo(60, 66);
+            ctx.lineTo(14, 66);
+            ctx.closePath();
+            ctx.stroke();
+
+            // O'ng yuqori qanot + Pastki ustuncha
+            ctx.beginPath();
+            ctx.moveTo(60, 34);
+            ctx.quadraticCurveTo(60, 18, 76, 18);
+            ctx.lineTo(106, 18);
+            ctx.lineTo(106, 66);
+            ctx.lineTo(90, 66);
+            ctx.quadraticCurveTo(74, 66, 74, 82);
+            ctx.lineTo(74, 102);
+            ctx.lineTo(46, 102);
+            ctx.lineTo(46, 66);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawRoundedRect(ctx, x, y, width, height, radius) {
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + width - radius, y);
+            ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+            ctx.lineTo(x + width, y + height - radius);
+            ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            ctx.lineTo(x + radius, y + height);
+            ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+        }
+
+        function saveToGallery() {
+            const course = getActiveCourse();
+            const date = document.getElementById('attendanceDate').value;
+
+            if (!course || course.students.length === 0) {
+                showToast("Avval kursga o‘quvchilar qo‘shing!", "error");
+                return;
+            }
+
+            // Avval joriy holatni avtomatik saqlaymiz
+            autoCommitAttendance();
+
+            // Canvas o'lchamlari (2x Retina HD)
+            const dpr = 2;
+            const width = 760;
+            const rowHeight = 52;
+            const headerHeight = 250;
+            const footerHeight = 65;
+            const height = headerHeight + (course.students.length * rowHeight) + footerHeight;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            // Oq varaq foni
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+
+            // Yuqori ko'k chiziq
+            ctx.fillStyle = '#0066CC';
+            ctx.fillRect(0, 0, width, 10);
+
+            // Topex Logosi
+            drawTopexLogoOnCanvas(ctx, 36, 32, 64);
+
+            // Sarlavha matnlari
+            ctx.fillStyle = '#0f172a';
+            ctx.font = '800 24px Inter, sans-serif';
+            ctx.fillText('TOPEX GERMANY — DAVOMAT VARAQASI', 116, 62);
+
+            ctx.fillStyle = '#475569';
+            ctx.font = '600 15px Inter, sans-serif';
+            ctx.fillText(`Kurs: ${course.name}   |   Sana: ${date}`, 116, 88);
+
+            const nowTime = new Date().toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' });
+            ctx.fillStyle = '#64748b';
+            ctx.font = '500 13px Inter, sans-serif';
+            ctx.fillText(`Ustoz: ${currentUser.name} (${currentUser.email})  •  Vaqt: ${nowTime}`, 36, 124);
+
+            // Statistika hisoblash
+            let present = 0, absent = 0, excused = 0;
+            course.students.forEach(st => {
+                const s = currentAttendanceMap[st.id] || 'present';
+                if (s === 'present') present++;
+                else if (s === 'absent') absent++;
+                else if (s === 'excused') excused++;
+            });
+
+            // 4 ta statistika katakchasi
+            const stats = [
+                { label: 'JAMI', val: course.students.length, bg: '#f1f5f9', text: '#0f172a' },
+                { label: 'BOR', val: present, bg: '#dcfce7', text: '#15803d' },
+                { label: "YO'Q", val: absent, bg: '#fee2e2', text: '#b91c1c' },
+                { label: 'SABABLI', val: excused, bg: '#fef3c7', text: '#b45309' }
+            ];
+
+            const boxW = (width - 72 - 36) / 4;
+            stats.forEach((st, i) => {
+                const bx = 36 + i * (boxW + 12);
+                const by = 144;
+                ctx.fillStyle = st.bg;
+                drawRoundedRect(ctx, bx, by, boxW, 64, 12);
+                ctx.fill();
+
+                ctx.fillStyle = st.text;
+                ctx.font = '700 11px Inter, sans-serif';
+                ctx.fillText(st.label, bx + 14, by + 23);
+
+                ctx.font = '800 22px Inter, sans-serif';
+                ctx.fillText(String(st.val), bx + 14, by + 50);
+            });
+
+            // Jadval sarlavhasi
+            const tableTop = 226;
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(36, tableTop, width - 72, 34);
+            ctx.fillStyle = '#64748b';
+            ctx.font = '700 12px Inter, sans-serif';
+            ctx.fillText('T/R', 50, tableTop + 21);
+            ctx.fillText("O'QUVCHI ISM FAMILIYASI", 98, tableTop + 21);
+            ctx.fillText('HOLATI', width - 135, tableTop + 21);
+
+            // O'quvchilar ro'yxati satrlari
+            course.students.forEach((st, idx) => {
+                const ry = tableTop + 34 + idx * rowHeight;
+                if (idx % 2 === 1) {
+                    ctx.fillStyle = '#fafbfc';
+                    ctx.fillRect(36, ry, width - 72, rowHeight);
+                }
+
+                // Ajratuvchi chiziq
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(36, ry + rowHeight);
+                ctx.lineTo(width - 36, ry + rowHeight);
+                ctx.stroke();
+
+                // Tartib raqami va Ism
+                ctx.fillStyle = '#64748b';
+                ctx.font = '600 14px Inter, sans-serif';
+                ctx.fillText(`${idx + 1}.`, 50, ry + 31);
+
+                ctx.fillStyle = '#0f172a';
+                ctx.font = '600 15px Inter, sans-serif';
+                const displayName = st.name.length > 36 ? st.name.slice(0, 35) + '…' : st.name;
+                ctx.fillText(displayName, 98, ry + 31);
+
+                // Status nishoni (Badge)
+                const status = currentAttendanceMap[st.id] || 'present';
+                const badgeConfig = {
+                    present: { text: '✓ BOR', bg: '#16a34a', fg: '#ffffff' },
+                    absent: { text: "✕ YO'Q", bg: '#dc2626', fg: '#ffffff' },
+                    excused: { text: 'S SABABLI', bg: '#d97706', fg: '#ffffff' }
+                }[status];
+
+                const badgeW = 104;
+                const badgeH = 30;
+                const badgeX = width - 36 - badgeW - 10;
+                const badgeY = ry + (rowHeight - badgeH) / 2;
+
+                ctx.fillStyle = badgeConfig.bg;
+                drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 8);
+                ctx.fill();
+
+                ctx.fillStyle = badgeConfig.fg;
+                ctx.font = '700 12px Inter, sans-serif';
+                ctx.fillText(badgeConfig.text, badgeX + 16, badgeY + 19);
+            });
+
+            // Pastki muhr matni
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '500 12px Inter, sans-serif';
+            ctx.fillText('Topex Germany Elektron Davomat Tizimi orqali shakllantirildi', 36, height - 22);
+
+            // Rasmni PNG ga o'girish
+            lastGeneratedDataUrl = canvas.toDataURL('image/png');
+            lastGeneratedFileName = `Topex_Davomat_${course.name.replace(/\s+/g, '_')}_${date}.png`;
+
+            // Modalni ochish va avtomatik yuklashni boshlash
+            document.getElementById('generatedReportImg').src = lastGeneratedDataUrl;
+            document.getElementById('galleryModal').classList.remove('hidden');
+            forceDownloadReport();
+        }
+
+        function forceDownloadReport() {
+            if (!lastGeneratedDataUrl) return;
+            const link = document.createElement('a');
+            link.href = lastGeneratedDataUrl;
+            link.download = lastGeneratedFileName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast("📸 Davomat rasmi galereyaga yuklandi!");
+        }
+
+        async function shareOrDownloadReport() {
+            if (!lastGeneratedDataUrl) return;
+            try {
+                const res = await fetch(lastGeneratedDataUrl);
+                const blob = await res.blob();
+                const file = new File([blob], lastGeneratedFileName, { type: 'image/png' });
+
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: 'Topex Germany Davomat',
+                        text: 'Bugungi dars davomati'
+                    });
+                    return;
+                }
+            } catch (err) {
+                // Foydalanuvchi ulashishni bekor qilsa yoki qo'llab-quvvatlanmasa oddiy yuklashga o'tadi
+            }
+            forceDownloadReport();
+        }
+
+        function closeGalleryModal() {
+            document.getElementById('galleryModal').classList.add('hidden');
+        }
+
+        // Ilovani ishga tushirish
+        checkAuth();
+    </script>
+</body>
+</html>
